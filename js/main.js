@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
 
   const sizeLabel = document.getElementById("canvas-size-label");
+  const levelLabel = document.getElementById("level-label");
   const scoreLabel = document.getElementById("score-label");
   const comboLabel = document.getElementById("combo-label");
   const timerLabel = document.getElementById("timer-label");
@@ -225,6 +226,7 @@
     window.FjordEnvironment.render(ctx, width, height, elapsed, config.palette);
     window.IcebergManager.render(ctx, width, height, elapsed);
     window.TerritoryGrid.render(ctx, width, height, config.palette);
+    window.LevelManager.renderGuideBox(ctx, config.gridSpacing);
     window.BoundaryTracer.render(ctx, elapsed);
     window.PlayerRig.render(ctx);
     window.CollisionSystem.renderFeedback(ctx, window.PlayerRig.state);
@@ -232,6 +234,9 @@
     window.ComboChain.render(ctx);
     drawPointerCrosshair(width, height);
     ctx.restore();
+    if (state.started) {
+      window.LevelManager.renderBanner(ctx, width);
+    }
     window.AreaValidator.renderResultBanner(ctx, width, height);
   }
 
@@ -267,6 +272,9 @@
     );
 
     window.PlayerRig.update(dt, state.width, state.height, state.started && !state.gameOver);
+    if (state.started && window.PlayerRig.state.distance > 12) {
+      window.LevelManager.markMoved();
+    }
     window.IcebergManager.update(dt, state.width, state.height, state.elapsed);
     const obstacles = window.FjordEnvironment.getObstacles(
       state.width,
@@ -292,6 +300,9 @@
         "#f07c7c"
       );
     }
+    if (window.BoundaryTracer.state.tracing) {
+      window.LevelManager.markTraced();
+    }
     if (window.BoundaryTracer.state.tracing && window.BoundaryTracer.state.mode === "keyboard") {
       const wheel = getWheelPosition();
       window.BoundaryTracer.addPoint(wheel.x, wheel.y);
@@ -309,6 +320,7 @@
       const px = window.PlayerRig.state.x;
       const py = window.PlayerRig.state.y - 28;
       if (evalStatus === "exact") {
+        window.LevelManager.markExactCapture();
         const result = window.ComboChain.registerSuccess(px, py, true);
         const bonusSecs = 5 + Math.min(result.combo - 1, 4) * 2;
         const added = window.CountdownTimer.addBonus(bonusSecs);
@@ -369,6 +381,8 @@
   startBtn.addEventListener("click", () => {
     state.started = true;
     state.gameOver = false;
+    window.LevelManager.setLevel(1);
+    levelLabel.textContent = "L1: Tutorial";
     window.CountdownTimer.reset();
     window.CountdownTimer.start();
     titleOverlay.classList.add("is-hidden");
@@ -392,7 +406,10 @@
     if (!state.started) return;
     if (event.code === "Space") {
       event.preventDefault();
-      if (window.BoundaryTracer.state.tracing && window.BoundaryTracer.state.mode === "keyboard") {
+      if (window.BoundaryTracer.state.tracing) {
+      window.LevelManager.markTraced();
+    }
+    if (window.BoundaryTracer.state.tracing && window.BoundaryTracer.state.mode === "keyboard") {
         window.BoundaryTracer.finishTrace(false);
       } else {
         const wheel = getWheelPosition();
@@ -418,6 +435,10 @@
       window.BoundaryTracer.reset();
       state.lastCapturedTrace = null;
       window.AreaValidator.nextTarget();
+      if (window.LevelManager.state.current === 1) {
+        window.LevelManager.setLevel(2);
+        levelLabel.textContent = "L2: Calving";
+      }
     }
   });
 

@@ -4,19 +4,8 @@
    * Creates faceted iceberg obstacle sprites positioned in the narrow fjord
    * channels, renders calving shard particles, and prepares Level 2 obstacles.
    */
-  const LEVEL_1_BERGS = [
-    {
-      nx: 0.68,
-      ny: 0.48,
-      r: 20,
-      phase: 0.0,
-      pattern: "vertical",
-      ampX: 0.0,
-      ampY: 0.09,
-      speed: 0.9,
-      active: true,
-    },
-  ];
+  // Level 1 Tutorial Room keeps calving icebergs inactive
+  const LEVEL_1_BERGS = [];
 
   const LEVEL_2_BERGS = [
     {
