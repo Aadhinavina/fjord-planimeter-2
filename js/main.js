@@ -43,6 +43,9 @@
     ctx.imageSmoothingEnabled = true;
 
     sizeLabel.textContent = `${cssWidth} × ${cssHeight} @${dpr}x`;
+    if (window.PlayerRig) {
+      window.PlayerRig.syncBounds(cssWidth, cssHeight);
+    }
   }
 
   function drawBackground(w, h) {
@@ -176,6 +179,7 @@
     ctx.clearRect(0, 0, width, height);
     window.FjordEnvironment.render(ctx, width, height, elapsed, config.palette);
     drawGrid(width, height);
+    window.PlayerRig.render(ctx);
     drawPointerCrosshair(width, height);
   }
 
@@ -186,6 +190,8 @@
     const dt = Math.min((timestamp - state.lastTime) / 1000, 0.1);
     state.lastTime = timestamp;
     state.elapsed += dt;
+
+    window.PlayerRig.update(dt, state.width, state.height, state.started);
 
     // Update FPS readout ~twice per second
     state.fpsSamples += 1;
