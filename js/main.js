@@ -174,9 +174,8 @@
   function render() {
     const { width, height, elapsed } = state;
     ctx.clearRect(0, 0, width, height);
-    drawBackground(width, height);
+    window.FjordEnvironment.render(ctx, width, height, elapsed, config.palette);
     drawGrid(width, height);
-    drawFjordPreview(width, height, elapsed);
     drawPointerCrosshair(width, height);
   }
 
