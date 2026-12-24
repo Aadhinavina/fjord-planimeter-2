@@ -11,7 +11,56 @@
     activeCell: null, // cell under the player
     hoverCell: null, // cell under the pointer
     visited: new Set(), // "col,row" keys for visited cells
+    captured: new Set(), // "col,row" keys for captured territory cells
+    lastCaptureCount: 0,
   };
+
+  function isPointInPolygon(px, py, polygon) {
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+      const xi = polygon[i].x;
+      const yi = polygon[i].y;
+      const xj = polygon[j].x;
+      const yj = polygon[j].y;
+
+      const intersect =
+        yi > py !== yj > py &&
+        px < ((xj - xi) * (py - yi)) / (yj - yi || 1e-9) + xi;
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function capturePolygon(polygon) {
+    if (!polygon || polygon.length < 3) {
+      state.lastCaptureCount = 0;
+      return 0;
+    }
+    const s = state.cellSize;
+    let newlyCaptured = 0;
+
+    for (let c = 0; c < state.cols; c += 1) {
+      const cx = c * s + s * 0.5;
+      for (let r = 0; r < state.rows; r += 1) {
+        const cy = r * s + s * 0.5;
+        if (isPointInPolygon(cx, cy, polygon)) {
+          const key = `${c},${r}`;
+          if (!state.captured.has(key)) {
+            state.captured.add(key);
+            newlyCaptured += 1;
+          }
+        }
+      }
+    }
+
+    state.lastCaptureCount = newlyCaptured;
+    return newlyCaptured;
+  }
+
+  function clearCaptured() {
+    state.captured.clear();
+    state.lastCaptureCount = 0;
+  }
 
   function colToLabel(col) {
     let n = col;
@@ -72,15 +121,32 @@
     // Subtle fill on previously visited territory cells
     if (state.visited.size > 0) {
       ctx.save();
-      ctx.fillStyle = "rgba(82, 209, 198, 0.10)";
-      ctx.strokeStyle = "rgba(82, 209, 198, 0.22)";
+      ctx.fillStyle = "rgba(82, 209, 198, 0.08)";
+      ctx.strokeStyle = "rgba(82, 209, 198, 0.18)";
       ctx.lineWidth = 1;
       state.visited.forEach((key) => {
+        if (state.captured.has(key)) return;
         const [colStr, rowStr] = key.split(",");
         const x = Number(colStr) * s;
         const y = Number(rowStr) * s;
         ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
         ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+      });
+      ctx.restore();
+    }
+
+    // Captured territory cells (enclosed by closed planimeter trace)
+    if (state.captured.size > 0) {
+      ctx.save();
+      ctx.fillStyle = "rgba(56, 217, 169, 0.28)";
+      ctx.strokeStyle = "rgba(116, 240, 204, 0.72)";
+      ctx.lineWidth = 1.5;
+      state.captured.forEach((key) => {
+        const [colStr, rowStr] = key.split(",");
+        const x = Number(colStr) * s;
+        const y = Number(rowStr) * s;
+        ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
+        ctx.strokeRect(x + 1.5, y + 1.5, s - 3, s - 3);
       });
       ctx.restore();
     }
@@ -161,6 +227,8 @@
     state,
     configure,
     getCellAt,
+    capturePolygon,
+    clearCaptured,
     update,
     render,
   };

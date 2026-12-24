@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
 
   const sizeLabel = document.getElementById("canvas-size-label");
+  const captureLabel = document.getElementById("capture-label");
   const cellLabel = document.getElementById("cell-label");
   const traceLabel = document.getElementById("trace-label");
   const fpsLabel = document.getElementById("fps-label");
@@ -21,6 +22,7 @@
     fpsSamples: 0,
     fpsTimer: 0,
     pointer: { x: 0, y: 0, active: false },
+    lastCapturedTrace: null,
   };
 
   /**
@@ -211,6 +213,14 @@
       const wheel = getWheelPosition();
       window.BoundaryTracer.addPoint(wheel.x, wheel.y);
     }
+
+    // Automatically capture enclosed grid cells once a boundary closes
+    const tracerState = window.BoundaryTracer.state;
+    if (tracerState.closed && tracerState.points !== state.lastCapturedTrace) {
+      window.TerritoryGrid.capturePolygon(tracerState.points);
+      state.lastCapturedTrace = tracerState.points;
+    }
+
     window.TerritoryGrid.update(
       window.PlayerRig.state.x,
       window.PlayerRig.state.y,
@@ -219,8 +229,9 @@
     );
     const activeCell = window.TerritoryGrid.state.activeCell;
     if (activeCell) {
-      cellLabel.textContent = `Cell ${activeCell.label} (${window.TerritoryGrid.state.visited.size})`;
+      cellLabel.textContent = `Cell ${activeCell.label}`;
     }
+    captureLabel.textContent = `Captured: ${window.TerritoryGrid.state.captured.size}`;
     traceLabel.textContent = window.BoundaryTracer.getStatusText();
 
     // Update FPS readout ~twice per second
@@ -258,6 +269,11 @@
       }
     } else if (event.code === "KeyR") {
       window.BoundaryTracer.reset();
+      state.lastCapturedTrace = null;
+    } else if (event.code === "KeyC") {
+      if (window.BoundaryTracer.state.points.length >= 3) {
+        window.BoundaryTracer.finishTrace(true);
+      }
     }
   });
 
