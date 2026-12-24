@@ -267,7 +267,7 @@
     );
 
     window.PlayerRig.update(dt, state.width, state.height, state.started && !state.gameOver);
-    window.IcebergManager.update(dt, state.width, state.height);
+    window.IcebergManager.update(dt, state.width, state.height, state.elapsed);
     const obstacles = window.FjordEnvironment.getObstacles(
       state.width,
       state.height,

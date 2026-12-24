@@ -5,16 +5,88 @@
    * channels, renders calving shard particles, and prepares Level 2 obstacles.
    */
   const LEVEL_1_BERGS = [
-    { nx: 0.34, ny: 0.44, r: 18, phase: 0.0, active: false },
-    { nx: 0.68, ny: 0.50, r: 20, phase: 1.8, active: true },
+    {
+      nx: 0.68,
+      ny: 0.48,
+      r: 20,
+      phase: 0.0,
+      pattern: "vertical",
+      ampX: 0.0,
+      ampY: 0.09,
+      speed: 0.9,
+      active: true,
+    },
   ];
 
   const LEVEL_2_BERGS = [
-    { nx: 0.30, ny: 0.44, r: 19, phase: 0.4, active: true },
-    { nx: 0.50, ny: 0.36, r: 17, phase: 1.5, active: true },
-    { nx: 0.52, ny: 0.60, r: 18, phase: 2.7, active: true },
-    { nx: 0.72, ny: 0.47, r: 21, phase: 3.9, active: true },
+    {
+      nx: 0.30,
+      ny: 0.46,
+      r: 19,
+      phase: 0.4,
+      pattern: "vertical",
+      ampX: 0.0,
+      ampY: 0.08,
+      speed: 1.05,
+      active: true,
+    },
+    {
+      nx: 0.50,
+      ny: 0.36,
+      r: 17,
+      phase: 1.5,
+      pattern: "horizontal",
+      ampX: 0.07,
+      ampY: 0.015,
+      speed: 0.95,
+      active: true,
+    },
+    {
+      nx: 0.52,
+      ny: 0.60,
+      r: 18,
+      phase: 2.7,
+      pattern: "horizontal",
+      ampX: 0.08,
+      ampY: 0.015,
+      speed: 1.15,
+      active: true,
+    },
+    {
+      nx: 0.72,
+      ny: 0.47,
+      r: 21,
+      phase: 3.9,
+      pattern: "orbit",
+      ampX: 0.045,
+      ampY: 0.065,
+      speed: 1.0,
+      active: true,
+    },
   ];
+
+  function getBergPosition(b, w, h, time) {
+    const t = time * (b.speed || 0.9) + b.phase;
+    let dx = 0;
+    let dy = 0;
+    if (b.pattern === "vertical") {
+      dx = Math.sin(t * 0.5) * 0.008;
+      dy = Math.sin(t) * (b.ampY || 0.08);
+    } else if (b.pattern === "horizontal") {
+      dx = Math.sin(t) * (b.ampX || 0.07);
+      dy = Math.cos(t * 0.8) * (b.ampY || 0.015);
+    } else if (b.pattern === "orbit") {
+      dx = Math.cos(t) * (b.ampX || 0.045);
+      dy = Math.sin(t) * (b.ampY || 0.06);
+    } else {
+      dx = Math.sin(t) * 0.01;
+      dy = Math.cos(t * 0.8) * 0.01;
+    }
+    return {
+      x: (b.nx + dx) * w,
+      y: (b.ny + dy) * h,
+    };
+  }
 
   const state = {
     level: 1,
@@ -46,12 +118,13 @@
     }
   }
 
-  function update(dt, w, h) {
+  function update(dt, w, h, time = 0) {
     state.calveTimer += dt;
     if (state.calveTimer >= 2.2 && state.bergs.length > 0) {
       state.calveTimer = 0;
       const b = state.bergs[Math.floor(Math.random() * state.bergs.length)];
-      spawnCalveBurst(b.nx * w, b.ny * h, b.r);
+      const pos = getBergPosition(b, w, h, time);
+      spawnCalveBurst(pos.x, pos.y, b.r);
     }
 
     for (let i = state.shards.length - 1; i >= 0; i -= 1) {
@@ -68,11 +141,10 @@
   }
 
   function getObstacles(w, h, time) {
-    return state.bergs.map((b) => ({
-      x: b.nx * w + Math.sin(time * 0.7 + b.phase) * 5,
-      y: b.ny * h + Math.cos(time * 0.55 + b.phase) * 3,
-      r: b.r,
-    }));
+    return state.bergs.map((b) => {
+      const pos = getBergPosition(b, w, h, time);
+      return { x: pos.x, y: pos.y, r: b.r };
+    });
   }
 
   function drawIceberg(ctx, x, y, r, time, phase) {
@@ -127,9 +199,8 @@
 
   function render(ctx, w, h, time) {
     state.bergs.forEach((b) => {
-      const x = b.nx * w + Math.sin(time * 0.7 + b.phase) * 5;
-      const y = b.ny * h + Math.cos(time * 0.55 + b.phase) * 3;
-      drawIceberg(ctx, x, y, b.r, time, b.phase);
+      const pos = getBergPosition(b, w, h, time);
+      drawIceberg(ctx, pos.x, pos.y, b.r, time, b.phase);
     });
 
     // Calving ice shard particles
