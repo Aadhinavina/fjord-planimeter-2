@@ -11,6 +11,7 @@
   const comboLabel = document.getElementById("combo-label");
   const timerLabel = document.getElementById("timer-label");
   const snapLabel = document.getElementById("snap-label");
+  const audioLabel = document.getElementById("audio-label");
   const targetLabel = document.getElementById("target-label");
   const captureLabel = document.getElementById("capture-label");
   const cellLabel = document.getElementById("cell-label");
@@ -274,6 +275,7 @@
         gameoverEyebrow.textContent = "Time Expired";
         gameoverTitle.textContent = "Defeat";
         gameoverSummary.textContent = `Captured ${cap} of ${tgt} target cells. Final Score: ${window.ComboChain.state.score} • Best Combo: ${window.ComboChain.state.bestCombo}x.`;
+        window.SoundFX.defeat();
         gameoverOverlay.classList.remove("is-hidden");
       }
     }
@@ -311,6 +313,7 @@
       dt
     );
     if (hitObstacle && state.started) {
+      window.SoundFX.collision();
       window.ComboChain.spawnPopup(
         window.PlayerRig.state.x,
         window.PlayerRig.state.y - 30,
@@ -340,6 +343,7 @@
       if (evalStatus === "exact") {
         window.LevelManager.markExactCapture();
         const result = window.ComboChain.registerSuccess(px, py, true);
+        window.SoundFX.exactMatch(result.combo);
         const bonusSecs = 5 + Math.min(result.combo - 1, 4) * 2;
         const added = window.CountdownTimer.addBonus(bonusSecs);
         window.ComboChain.spawnPopup(
@@ -350,6 +354,7 @@
         );
         if (window.LevelManager.state.current === 1) {
           state.paused = true;
+          window.SoundFX.levelClear();
           levelClearOverlay.classList.remove("is-hidden");
         } else {
           state.level2Clears += 1;
@@ -357,6 +362,7 @@
             state.gameOver = true;
             state.victory = true;
             window.CountdownTimer.stop();
+            window.SoundFX.victory();
             gameoverEyebrow.textContent = "Fjord Mastered";
             gameoverTitle.textContent = "Victory!";
             gameoverSummary.textContent = `Final Score: ${window.ComboChain.state.score} • Best Combo: ${window.ComboChain.state.bestCombo}x • Time Left: ${window.CountdownTimer.formatTime()}.`;
@@ -364,6 +370,7 @@
           }
         }
       } else if (evalStatus === "over" || evalStatus === "under") {
+        window.SoundFX.miss();
         window.ComboChain.registerMiss(px, py);
       }
     }
@@ -517,6 +524,9 @@
       const enabled = window.PlayerRig.toggleGridSnap();
       snapLabel.textContent = enabled ? "Snap: ON (G)" : "Snap: OFF (G)";
       snapLabel.classList.toggle("is-exact", enabled);
+    } else if (event.code === "KeyM") {
+      const muted = window.SoundFX.toggleMute();
+      audioLabel.textContent = muted ? "Audio: OFF (M)" : "Audio: ON (M)";
     } else if (event.code === "KeyN") {
       window.TerritoryGrid.clearCaptured();
       window.BoundaryTracer.reset();
