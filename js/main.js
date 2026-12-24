@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
 
   const sizeLabel = document.getElementById("canvas-size-label");
+  const targetLabel = document.getElementById("target-label");
   const captureLabel = document.getElementById("capture-label");
   const cellLabel = document.getElementById("cell-label");
   const traceLabel = document.getElementById("trace-label");
@@ -198,6 +199,7 @@
     window.BoundaryTracer.render(ctx, elapsed);
     window.PlayerRig.render(ctx);
     drawPointerCrosshair(width, height);
+    window.AreaValidator.renderResultBanner(ctx, width, height);
   }
 
   function frame(timestamp) {
@@ -231,7 +233,15 @@
     if (activeCell) {
       cellLabel.textContent = `Cell ${activeCell.label}`;
     }
-    captureLabel.textContent = `Captured: ${window.TerritoryGrid.state.captured.size}`;
+    const capturedCount = window.TerritoryGrid.state.captured.size;
+    const status = window.AreaValidator.evaluate(capturedCount);
+    targetLabel.textContent = `Target: ${window.AreaValidator.state.targetCells}`;
+    captureLabel.textContent = `Captured: ${capturedCount}`;
+    captureLabel.classList.toggle("is-exact", status === "exact");
+    captureLabel.classList.toggle(
+      "is-inaccurate",
+      status === "under" || status === "over"
+    );
     traceLabel.textContent = window.BoundaryTracer.getStatusText();
 
     // Update FPS readout ~twice per second
@@ -274,6 +284,15 @@
       if (window.BoundaryTracer.state.points.length >= 3) {
         window.BoundaryTracer.finishTrace(true);
       }
+    } else if (event.code === "KeyX") {
+      window.TerritoryGrid.clearCaptured();
+      window.BoundaryTracer.reset();
+      state.lastCapturedTrace = null;
+    } else if (event.code === "KeyN") {
+      window.TerritoryGrid.clearCaptured();
+      window.BoundaryTracer.reset();
+      state.lastCapturedTrace = null;
+      window.AreaValidator.nextTarget();
     }
   });
 
