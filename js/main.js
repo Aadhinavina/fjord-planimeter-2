@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
 
   const sizeLabel = document.getElementById("canvas-size-label");
+  const timerLabel = document.getElementById("timer-label");
   const snapLabel = document.getElementById("snap-label");
   const targetLabel = document.getElementById("target-label");
   const captureLabel = document.getElementById("capture-label");
@@ -13,9 +14,13 @@
   const fpsLabel = document.getElementById("fps-label");
   const titleOverlay = document.getElementById("title-overlay");
   const startBtn = document.getElementById("start-btn");
+  const gameoverOverlay = document.getElementById("gameover-overlay");
+  const gameoverSummary = document.getElementById("gameover-summary");
+  const restartBtn = document.getElementById("restart-btn");
 
   const state = {
     started: false,
+    gameOver: false,
     width: 0,
     height: 0,
     dpr: 1,
@@ -230,7 +235,25 @@
     state.lastTime = timestamp;
     state.elapsed += dt;
 
-    window.PlayerRig.update(dt, state.width, state.height, state.started);
+    if (state.started && !state.gameOver) {
+      const justExpired = window.CountdownTimer.update(dt);
+      if (justExpired) {
+        state.gameOver = true;
+        window.BoundaryTracer.finishTrace(false);
+        const cap = window.TerritoryGrid.state.captured.size;
+        const tgt = window.AreaValidator.state.targetCells;
+        gameoverSummary.textContent = `Captured ${cap} of ${tgt} target cells.`;
+        gameoverOverlay.classList.remove("is-hidden");
+      }
+    }
+
+    timerLabel.textContent = `Time: ${window.CountdownTimer.formatTime()}`;
+    timerLabel.classList.toggle(
+      "is-inaccurate",
+      window.CountdownTimer.state.remaining <= 10 && state.started
+    );
+
+    window.PlayerRig.update(dt, state.width, state.height, state.started && !state.gameOver);
     if (window.BoundaryTracer.state.tracing && window.BoundaryTracer.state.mode === "keyboard") {
       const wheel = getWheelPosition();
       window.BoundaryTracer.addPoint(wheel.x, wheel.y);
@@ -283,7 +306,22 @@
 
   startBtn.addEventListener("click", () => {
     state.started = true;
+    state.gameOver = false;
+    window.CountdownTimer.reset(60);
+    window.CountdownTimer.start();
     titleOverlay.classList.add("is-hidden");
+    canvas.focus();
+  });
+
+  restartBtn.addEventListener("click", () => {
+    state.gameOver = false;
+    state.lastCapturedTrace = null;
+    window.TerritoryGrid.clearCaptured();
+    window.BoundaryTracer.reset();
+    window.AreaValidator.evaluate(0);
+    window.CountdownTimer.reset(60);
+    window.CountdownTimer.start();
+    gameoverOverlay.classList.add("is-hidden");
     canvas.focus();
   });
 
