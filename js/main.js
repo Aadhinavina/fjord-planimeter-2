@@ -470,6 +470,7 @@
     window.AreaValidator.state.targetCells = 12;
     window.AreaValidator.evaluate(0);
     window.LevelManager.setLevel(1);
+    window.PlayerRig.reset(state.width, state.height);
     levelLabel.textContent = "L1: Tutorial";
     levelLabel.classList.remove("is-inaccurate");
     window.CountdownTimer.reset();
@@ -489,7 +490,7 @@
   restartBtn.addEventListener("click", restartGame);
 
   window.addEventListener("keydown", (event) => {
-    if (!state.started) return;
+    if (!state.started || state.paused || state.gameOver) return;
     if (event.code === "Space") {
       event.preventDefault();
       if (window.BoundaryTracer.state.tracing) {

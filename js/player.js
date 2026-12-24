@@ -275,11 +275,24 @@
     };
   }
 
+  function reset(w, h) {
+    player.nx = 0.16;
+    player.ny = 0.5;
+    player.vx = 0;
+    player.vy = 0;
+    player.angle = 0;
+    player.distance = 0;
+    player.alignmentValid = true;
+    player.initialized = false;
+    syncBounds(w, h);
+  }
+
   bindInput();
 
   window.PlayerRig = {
     state: player,
     syncBounds,
+    reset,
     toggleGridSnap,
     getAlignedWheelPosition,
     update,
