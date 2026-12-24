@@ -250,10 +250,15 @@
       }
     }
 
-    timerLabel.textContent = `Time: ${window.CountdownTimer.formatTime()}`;
+    const tState = window.CountdownTimer.state;
+    timerLabel.textContent =
+      tState.bonusFlash > 0 && tState.lastBonus > 0
+        ? `Time: ${window.CountdownTimer.formatTime()} (+${tState.lastBonus}s)`
+        : `Time: ${window.CountdownTimer.formatTime()}`;
+    timerLabel.classList.toggle("is-exact", tState.bonusFlash > 0);
     timerLabel.classList.toggle(
       "is-inaccurate",
-      window.CountdownTimer.state.remaining <= 10 && state.started
+      tState.bonusFlash <= 0 && tState.remaining <= 10 && state.started
     );
 
     window.PlayerRig.update(dt, state.width, state.height, state.started && !state.gameOver);
@@ -274,12 +279,15 @@
       const px = window.PlayerRig.state.x;
       const py = window.PlayerRig.state.y - 28;
       if (evalStatus === "exact") {
-        window.ComboChain.registerSuccess(px, py, true);
-        window.CountdownTimer.state.remaining = Math.min(
-          window.CountdownTimer.state.duration,
-          window.CountdownTimer.state.remaining + 5
+        const result = window.ComboChain.registerSuccess(px, py, true);
+        const bonusSecs = 5 + Math.min(result.combo - 1, 4) * 2;
+        const added = window.CountdownTimer.addBonus(bonusSecs);
+        window.ComboChain.spawnPopup(
+          px,
+          py - 24,
+          `+${added}s BONUS`,
+          "#b8ffea"
         );
-        window.ComboChain.spawnPopup(px, py - 24, "+5s BONUS", "#b8ffea");
       } else if (evalStatus === "over" || evalStatus === "under") {
         window.ComboChain.registerMiss(px, py);
       }
@@ -331,7 +339,7 @@
   startBtn.addEventListener("click", () => {
     state.started = true;
     state.gameOver = false;
-    window.CountdownTimer.reset(60);
+    window.CountdownTimer.reset();
     window.CountdownTimer.start();
     titleOverlay.classList.add("is-hidden");
     canvas.focus();
@@ -344,7 +352,7 @@
     window.BoundaryTracer.reset();
     window.ComboChain.reset();
     window.AreaValidator.evaluate(0);
-    window.CountdownTimer.reset(60);
+    window.CountdownTimer.reset();
     window.CountdownTimer.start();
     gameoverOverlay.classList.add("is-hidden");
     canvas.focus();
