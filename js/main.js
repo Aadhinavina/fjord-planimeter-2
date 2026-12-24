@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
 
   const sizeLabel = document.getElementById("canvas-size-label");
+  const cellLabel = document.getElementById("cell-label");
   const fpsLabel = document.getElementById("fps-label");
   const titleOverlay = document.getElementById("title-overlay");
   const startBtn = document.getElementById("start-btn");
@@ -43,6 +44,9 @@
     ctx.imageSmoothingEnabled = true;
 
     sizeLabel.textContent = `${cssWidth} × ${cssHeight} @${dpr}x`;
+    if (window.TerritoryGrid) {
+      window.TerritoryGrid.configure(cssWidth, cssHeight, config.gridSpacing);
+    }
     if (window.PlayerRig) {
       window.PlayerRig.syncBounds(cssWidth, cssHeight);
     }
@@ -178,7 +182,7 @@
     const { width, height, elapsed } = state;
     ctx.clearRect(0, 0, width, height);
     window.FjordEnvironment.render(ctx, width, height, elapsed, config.palette);
-    drawGrid(width, height);
+    window.TerritoryGrid.render(ctx, width, height, config.palette);
     window.PlayerRig.render(ctx);
     drawPointerCrosshair(width, height);
   }
@@ -192,6 +196,16 @@
     state.elapsed += dt;
 
     window.PlayerRig.update(dt, state.width, state.height, state.started);
+    window.TerritoryGrid.update(
+      window.PlayerRig.state.x,
+      window.PlayerRig.state.y,
+      state.pointer,
+      state.started
+    );
+    const activeCell = window.TerritoryGrid.state.activeCell;
+    if (activeCell) {
+      cellLabel.textContent = `Cell ${activeCell.label} (${window.TerritoryGrid.state.visited.size})`;
+    }
 
     // Update FPS readout ~twice per second
     state.fpsSamples += 1;
