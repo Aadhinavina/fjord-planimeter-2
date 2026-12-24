@@ -230,6 +230,16 @@
   }
 
   window.FjordEnvironment = {
+    getObstacles(w, h, time) {
+      return {
+        glacier: CENTER_GLACIER.map((pt) => toPixel(pt, w, h)),
+        floes: ICE_FLOES.map((floe, idx) => ({
+          x: floe.x * w + Math.sin(time * floe.speed + idx * 1.7) * 6,
+          y: floe.y * h + Math.cos(time * floe.speed * 0.8 + idx) * 2.5,
+          r: (floe.rx + floe.ry) * 0.48,
+        })),
+      };
+    },
     render(ctx, w, h, time, palette) {
       drawIcyWater(ctx, w, h, time, palette);
       drawChannelCenterline(ctx, w, h, palette);

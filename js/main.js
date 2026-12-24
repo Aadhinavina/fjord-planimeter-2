@@ -220,13 +220,17 @@
   function render() {
     const { width, height, elapsed } = state;
     ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    window.CollisionSystem.applyShake(ctx);
     window.FjordEnvironment.render(ctx, width, height, elapsed, config.palette);
     window.TerritoryGrid.render(ctx, width, height, config.palette);
     window.BoundaryTracer.render(ctx, elapsed);
     window.PlayerRig.render(ctx);
+    window.CollisionSystem.renderFeedback(ctx, window.PlayerRig.state);
     renderAlignmentReticle(ctx);
     window.ComboChain.render(ctx);
     drawPointerCrosshair(width, height);
+    ctx.restore();
     window.AreaValidator.renderResultBanner(ctx, width, height);
   }
 
@@ -262,6 +266,24 @@
     );
 
     window.PlayerRig.update(dt, state.width, state.height, state.started && !state.gameOver);
+    const obstacles = window.FjordEnvironment.getObstacles(
+      state.width,
+      state.height,
+      state.elapsed
+    );
+    const hitObstacle = window.CollisionSystem.resolve(
+      window.PlayerRig.state,
+      obstacles,
+      dt
+    );
+    if (hitObstacle && state.started) {
+      window.ComboChain.spawnPopup(
+        window.PlayerRig.state.x,
+        window.PlayerRig.state.y - 30,
+        "OBSTACLE!",
+        "#f07c7c"
+      );
+    }
     if (window.BoundaryTracer.state.tracing && window.BoundaryTracer.state.mode === "keyboard") {
       const wheel = getWheelPosition();
       window.BoundaryTracer.addPoint(wheel.x, wheel.y);
