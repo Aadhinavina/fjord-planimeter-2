@@ -223,6 +223,7 @@
     ctx.save();
     window.CollisionSystem.applyShake(ctx);
     window.FjordEnvironment.render(ctx, width, height, elapsed, config.palette);
+    window.IcebergManager.render(ctx, width, height, elapsed);
     window.TerritoryGrid.render(ctx, width, height, config.palette);
     window.BoundaryTracer.render(ctx, elapsed);
     window.PlayerRig.render(ctx);
@@ -266,11 +267,18 @@
     );
 
     window.PlayerRig.update(dt, state.width, state.height, state.started && !state.gameOver);
+    window.IcebergManager.update(dt, state.width, state.height);
     const obstacles = window.FjordEnvironment.getObstacles(
       state.width,
       state.height,
       state.elapsed
     );
+    const bergObstacles = window.IcebergManager.getObstacles(
+      state.width,
+      state.height,
+      state.elapsed
+    );
+    obstacles.floes.push(...bergObstacles);
     const hitObstacle = window.CollisionSystem.resolve(
       window.PlayerRig.state,
       obstacles,
