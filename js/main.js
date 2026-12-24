@@ -5,6 +5,8 @@
   const ctx = canvas.getContext("2d");
 
   const sizeLabel = document.getElementById("canvas-size-label");
+  const scoreLabel = document.getElementById("score-label");
+  const comboLabel = document.getElementById("combo-label");
   const timerLabel = document.getElementById("timer-label");
   const snapLabel = document.getElementById("snap-label");
   const targetLabel = document.getElementById("target-label");
@@ -223,6 +225,7 @@
     window.BoundaryTracer.render(ctx, elapsed);
     window.PlayerRig.render(ctx);
     renderAlignmentReticle(ctx);
+    window.ComboChain.render(ctx);
     drawPointerCrosshair(width, height);
     window.AreaValidator.renderResultBanner(ctx, width, height);
   }
@@ -264,7 +267,28 @@
     if (tracerState.closed && tracerState.points !== state.lastCapturedTrace) {
       window.TerritoryGrid.capturePolygon(tracerState.points);
       state.lastCapturedTrace = tracerState.points;
+
+      const evalStatus = window.AreaValidator.evaluate(
+        window.TerritoryGrid.state.captured.size
+      );
+      const px = window.PlayerRig.state.x;
+      const py = window.PlayerRig.state.y - 28;
+      if (evalStatus === "exact") {
+        window.ComboChain.registerSuccess(px, py, true);
+        window.CountdownTimer.state.remaining = Math.min(
+          window.CountdownTimer.state.duration,
+          window.CountdownTimer.state.remaining + 5
+        );
+        window.ComboChain.spawnPopup(px, py - 24, "+5s BONUS", "#b8ffea");
+      } else if (evalStatus === "over" || evalStatus === "under") {
+        window.ComboChain.registerMiss(px, py);
+      }
     }
+
+    window.ComboChain.update(dt);
+    scoreLabel.textContent = `Score: ${window.ComboChain.state.score}`;
+    comboLabel.textContent = `Combo: ${window.ComboChain.state.combo}x`;
+    comboLabel.classList.toggle("is-exact", window.ComboChain.state.combo > 0);
 
     window.TerritoryGrid.update(
       window.PlayerRig.state.x,
@@ -318,6 +342,7 @@
     state.lastCapturedTrace = null;
     window.TerritoryGrid.clearCaptured();
     window.BoundaryTracer.reset();
+    window.ComboChain.reset();
     window.AreaValidator.evaluate(0);
     window.CountdownTimer.reset(60);
     window.CountdownTimer.start();
