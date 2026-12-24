@@ -229,6 +229,25 @@
     ctx.restore();
   }
 
+  function renderLevelAtmosphere(ctx, w, h, level) {
+    if (level < 2) return;
+    // Cooler high-pressure Arctic twilight vignette for Level 2 finale
+    ctx.save();
+    const vig = ctx.createRadialGradient(
+      w * 0.5,
+      h * 0.5,
+      Math.min(w, h) * 0.25,
+      w * 0.5,
+      h * 0.5,
+      Math.max(w, h) * 0.72
+    );
+    vig.addColorStop(0, "rgba(10, 32, 48, 0)");
+    vig.addColorStop(1, "rgba(3, 12, 22, 0.42)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
   window.FjordEnvironment = {
     getObstacles(w, h, time) {
       return {
@@ -240,14 +259,16 @@
         })),
       };
     },
-    render(ctx, w, h, time, palette) {
-      drawIcyWater(ctx, w, h, time, palette);
+    render(ctx, w, h, time, palette, level = 1) {
+      const speedScale = level >= 2 ? 1.65 : 1;
+      drawIcyWater(ctx, w, h, time * speedScale, palette);
       drawChannelCenterline(ctx, w, h, palette);
-      drawIceFloes(ctx, w, h, time, palette);
+      drawIceFloes(ctx, w, h, time * speedScale, palette);
       drawGlacierMass(ctx, NORTH_BANK, w, h, palette, -14);
       drawGlacierMass(ctx, SOUTH_BANK, w, h, palette, 14);
       drawGlacierMass(ctx, CENTER_GLACIER, w, h, palette, -4);
-      drawSnowfall(ctx, w, h, time);
+      drawSnowfall(ctx, w, h, time * speedScale);
+      renderLevelAtmosphere(ctx, w, h, level);
     },
   };
 })();

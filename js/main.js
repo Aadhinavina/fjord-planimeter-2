@@ -223,7 +223,14 @@
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     window.CollisionSystem.applyShake(ctx);
-    window.FjordEnvironment.render(ctx, width, height, elapsed, config.palette);
+    window.FjordEnvironment.render(
+      ctx,
+      width,
+      height,
+      elapsed,
+      config.palette,
+      window.LevelManager.state.current
+    );
     window.IcebergManager.render(ctx, width, height, elapsed);
     window.TerritoryGrid.render(ctx, width, height, config.palette);
     window.LevelManager.renderGuideBox(ctx, config.gridSpacing);
@@ -437,7 +444,16 @@
       window.AreaValidator.nextTarget();
       if (window.LevelManager.state.current === 1) {
         window.LevelManager.setLevel(2);
-        levelLabel.textContent = "L2: Calving";
+        levelLabel.textContent = "L2: Finale";
+        levelLabel.classList.add("is-inaccurate");
+        window.CountdownTimer.reset(38);
+        window.CountdownTimer.start();
+        window.ComboChain.spawnPopup(
+          state.width * 0.5,
+          state.height * 0.35,
+          "LEVEL 2: HIGH-PRESSURE FINALE",
+          "#f0cb78"
+        );
       }
     }
   });
