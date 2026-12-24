@@ -19,12 +19,19 @@
   const titleOverlay = document.getElementById("title-overlay");
   const startBtn = document.getElementById("start-btn");
   const gameoverOverlay = document.getElementById("gameover-overlay");
+  const gameoverEyebrow = document.getElementById("gameover-eyebrow");
+  const gameoverTitle = document.getElementById("gameover-title");
   const gameoverSummary = document.getElementById("gameover-summary");
   const restartBtn = document.getElementById("restart-btn");
+  const levelClearOverlay = document.getElementById("levelclear-overlay");
+  const nextLevelBtn = document.getElementById("next-level-btn");
 
   const state = {
     started: false,
+    paused: false,
     gameOver: false,
+    victory: false,
+    level2Clears: 0,
     width: 0,
     height: 0,
     dpr: 1,
@@ -256,14 +263,17 @@
     state.lastTime = timestamp;
     state.elapsed += dt;
 
-    if (state.started && !state.gameOver) {
+    if (state.started && !state.gameOver && !state.paused) {
       const justExpired = window.CountdownTimer.update(dt);
       if (justExpired) {
         state.gameOver = true;
+        state.victory = false;
         window.BoundaryTracer.finishTrace(false);
         const cap = window.TerritoryGrid.state.captured.size;
         const tgt = window.AreaValidator.state.targetCells;
-        gameoverSummary.textContent = `Captured ${cap} of ${tgt} target cells.`;
+        gameoverEyebrow.textContent = "Time Expired";
+        gameoverTitle.textContent = "Defeat";
+        gameoverSummary.textContent = `Captured ${cap} of ${tgt} target cells. Final Score: ${window.ComboChain.state.score} • Best Combo: ${window.ComboChain.state.bestCombo}x.`;
         gameoverOverlay.classList.remove("is-hidden");
       }
     }
@@ -279,7 +289,7 @@
       tState.bonusFlash <= 0 && tState.remaining <= 10 && state.started
     );
 
-    window.PlayerRig.update(dt, state.width, state.height, state.started && !state.gameOver);
+    window.PlayerRig.update(dt, state.width, state.height, state.started && !state.gameOver && !state.paused);
     if (state.started && window.PlayerRig.state.distance > 12) {
       window.LevelManager.markMoved();
     }
@@ -338,6 +348,21 @@
           `+${added}s BONUS`,
           "#b8ffea"
         );
+        if (window.LevelManager.state.current === 1) {
+          state.paused = true;
+          levelClearOverlay.classList.remove("is-hidden");
+        } else {
+          state.level2Clears += 1;
+          if (state.level2Clears >= 3) {
+            state.gameOver = true;
+            state.victory = true;
+            window.CountdownTimer.stop();
+            gameoverEyebrow.textContent = "Fjord Mastered";
+            gameoverTitle.textContent = "Victory!";
+            gameoverSummary.textContent = `Final Score: ${window.ComboChain.state.score} • Best Combo: ${window.ComboChain.state.bestCombo}x • Time Left: ${window.CountdownTimer.formatTime()}.`;
+            gameoverOverlay.classList.remove("is-hidden");
+          }
+        }
       } else if (evalStatus === "over" || evalStatus === "under") {
         window.ComboChain.registerMiss(px, py);
       }
@@ -410,29 +435,58 @@
   // Events
   window.addEventListener("resize", resizeCanvas);
 
-  startBtn.addEventListener("click", () => {
-    state.started = true;
-    state.gameOver = false;
-    window.LevelManager.setLevel(1);
-    levelLabel.textContent = "L1: Tutorial";
-    window.CountdownTimer.reset();
+  function startLevel2() {
+    state.paused = false;
+    state.level2Clears = 0;
+    levelClearOverlay.classList.add("is-hidden");
+    window.TerritoryGrid.clearCaptured();
+    window.BoundaryTracer.reset();
+    state.lastCapturedTrace = null;
+    window.AreaValidator.nextTarget();
+    window.LevelManager.setLevel(2);
+    levelLabel.textContent = "L2: Finale";
+    levelLabel.classList.add("is-inaccurate");
+    window.CountdownTimer.reset(38);
     window.CountdownTimer.start();
-    titleOverlay.classList.add("is-hidden");
+    window.ComboChain.spawnPopup(
+      state.width * 0.5,
+      state.height * 0.35,
+      "LEVEL 2: HIGH-PRESSURE FINALE",
+      "#f0cb78"
+    );
     canvas.focus();
-  });
+  }
 
-  restartBtn.addEventListener("click", () => {
+  function restartGame() {
     state.gameOver = false;
+    state.victory = false;
+    state.paused = false;
+    state.level2Clears = 0;
     state.lastCapturedTrace = null;
     window.TerritoryGrid.clearCaptured();
     window.BoundaryTracer.reset();
     window.ComboChain.reset();
+    window.AreaValidator.state.levelIndex = 0;
+    window.AreaValidator.state.targetCells = 12;
     window.AreaValidator.evaluate(0);
+    window.LevelManager.setLevel(1);
+    levelLabel.textContent = "L1: Tutorial";
+    levelLabel.classList.remove("is-inaccurate");
     window.CountdownTimer.reset();
     window.CountdownTimer.start();
     gameoverOverlay.classList.add("is-hidden");
+    levelClearOverlay.classList.add("is-hidden");
     canvas.focus();
+  }
+
+  startBtn.addEventListener("click", () => {
+    state.started = true;
+    restartGame();
+    titleOverlay.classList.add("is-hidden");
   });
+
+  nextLevelBtn.addEventListener("click", startLevel2);
+  restartBtn.addEventListener("click", restartGame);
 
   window.addEventListener("keydown", (event) => {
     if (!state.started) return;
