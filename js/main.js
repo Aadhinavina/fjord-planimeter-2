@@ -6,6 +6,7 @@
 
   const sizeLabel = document.getElementById("canvas-size-label");
   const levelLabel = document.getElementById("level-label");
+  const statusLabel = document.getElementById("status-label");
   const scoreLabel = document.getElementById("score-label");
   const comboLabel = document.getElementById("combo-label");
   const timerLabel = document.getElementById("timer-label");
@@ -367,6 +368,30 @@
       status === "under" || status === "over"
     );
     traceLabel.textContent = window.BoundaryTracer.getStatusText();
+
+    // Update live player status indicator
+    const pState = window.PlayerRig.state;
+    const isMoving = Math.hypot(pState.vx, pState.vy) > 12;
+    let statusText = "Ready";
+    let statusKind = "normal";
+    if (state.gameOver) {
+      statusText = "Game Over";
+      statusKind = "warn";
+    } else if (!pState.alignmentValid || window.CollisionSystem.state.flashTimer > 0) {
+      statusText = "Blocked";
+      statusKind = "warn";
+    } else if (window.BoundaryTracer.state.tracing) {
+      statusText = pState.precisionMode ? "Tracing (Precision)" : "Tracing";
+      statusKind = "good";
+    } else if (pState.precisionMode) {
+      statusText = "Precision";
+      statusKind = "good";
+    } else if (isMoving) {
+      statusText = "Moving";
+    }
+    statusLabel.textContent = `Status: ${statusText}`;
+    statusLabel.classList.toggle("is-exact", statusKind === "good");
+    statusLabel.classList.toggle("is-inaccurate", statusKind === "warn");
 
     // Update FPS readout ~twice per second
     state.fpsSamples += 1;
