@@ -21,11 +21,15 @@
     vy: 0,
     radius: 22,
     speed: 220,
+    precisionMultiplier: 0.4,
     accel: 1200,
     friction: 7.5,
     angle: 0,
     wheelRotation: 0,
     distance: 0,
+    gridSnap: false,
+    precisionMode: false,
+    alignmentValid: true,
     initialized: false,
   };
 
@@ -46,6 +50,10 @@
       case "ArrowRight":
       case "KeyD":
         keys.right = isDown;
+        return true;
+      case "ShiftLeft":
+      case "ShiftRight":
+        player.precisionMode = isDown;
         return true;
       default:
         return false;
@@ -105,10 +113,13 @@
       player.vy *= damping;
     }
 
-    // Clamp max speed
+    // Clamp max speed (slower when holding Shift for precision alignment)
+    const maxSpeed = player.precisionMode
+      ? player.speed * player.precisionMultiplier
+      : player.speed;
     const speed = Math.hypot(player.vx, player.vy);
-    if (speed > player.speed) {
-      const scale = player.speed / speed;
+    if (speed > maxSpeed) {
+      const scale = maxSpeed / speed;
       player.vx *= scale;
       player.vy *= scale;
     }
@@ -117,8 +128,12 @@
     const prevX = player.x;
     const prevY = player.y;
     const pad = player.radius + 6;
-    player.x = Math.max(pad, Math.min(w - pad, player.x + player.vx * dt));
-    player.y = Math.max(pad, Math.min(h - pad, player.y + player.vy * dt));
+    const rawX = player.x + player.vx * dt;
+    const rawY = player.y + player.vy * dt;
+    player.alignmentValid =
+      rawX >= pad && rawX <= w - pad && rawY >= pad && rawY <= h - pad;
+    player.x = Math.max(pad, Math.min(w - pad, rawX));
+    player.y = Math.max(pad, Math.min(h - pad, rawY));
 
     // Store normalized position for responsive resizing
     if (w > 0 && h > 0) {
@@ -241,11 +256,32 @@
     ctx.restore();
   }
 
+  function toggleGridSnap() {
+    player.gridSnap = !player.gridSnap;
+    return player.gridSnap;
+  }
+
+  function getAlignedWheelPosition(cellSize) {
+    const armLen = 22;
+    const wx = player.x + Math.cos(player.angle) * armLen;
+    const wy = player.y + Math.sin(player.angle) * armLen;
+    if (!player.gridSnap) {
+      return { x: wx, y: wy };
+    }
+    const s = cellSize || 48;
+    return {
+      x: Math.round(wx / s) * s,
+      y: Math.round(wy / s) * s,
+    };
+  }
+
   bindInput();
 
   window.PlayerRig = {
     state: player,
     syncBounds,
+    toggleGridSnap,
+    getAlignedWheelPosition,
     update,
     render,
   };

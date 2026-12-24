@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
 
   const sizeLabel = document.getElementById("canvas-size-label");
+  const snapLabel = document.getElementById("snap-label");
   const targetLabel = document.getElementById("target-label");
   const captureLabel = document.getElementById("capture-label");
   const cellLabel = document.getElementById("cell-label");
@@ -183,12 +184,30 @@
   }
 
   function getWheelPosition() {
-    const p = window.PlayerRig.state;
-    const armLen = 22;
-    return {
-      x: p.x + Math.cos(p.angle) * armLen,
-      y: p.y + Math.sin(p.angle) * armLen,
-    };
+    return window.PlayerRig.getAlignedWheelPosition(config.gridSpacing);
+  }
+
+  function renderAlignmentReticle(ctx) {
+    if (!state.started) return;
+    const wheel = getWheelPosition();
+    const snapped = window.PlayerRig.state.gridSnap;
+    const valid = window.PlayerRig.state.alignmentValid;
+    if (!snapped && valid) return;
+
+    ctx.save();
+    ctx.strokeStyle = valid ? "rgba(82, 209, 198, 0.75)" : "rgba(240, 124, 124, 0.9)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(wheel.x, wheel.y, 12, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(wheel.x - 16, wheel.y);
+    ctx.lineTo(wheel.x + 16, wheel.y);
+    ctx.moveTo(wheel.x, wheel.y - 16);
+    ctx.lineTo(wheel.x, wheel.y + 16);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function render() {
@@ -198,6 +217,7 @@
     window.TerritoryGrid.render(ctx, width, height, config.palette);
     window.BoundaryTracer.render(ctx, elapsed);
     window.PlayerRig.render(ctx);
+    renderAlignmentReticle(ctx);
     drawPointerCrosshair(width, height);
     window.AreaValidator.renderResultBanner(ctx, width, height);
   }
@@ -288,6 +308,10 @@
       window.TerritoryGrid.clearCaptured();
       window.BoundaryTracer.reset();
       state.lastCapturedTrace = null;
+    } else if (event.code === "KeyG") {
+      const enabled = window.PlayerRig.toggleGridSnap();
+      snapLabel.textContent = enabled ? "Snap: ON (G)" : "Snap: OFF (G)";
+      snapLabel.classList.toggle("is-exact", enabled);
     } else if (event.code === "KeyN") {
       window.TerritoryGrid.clearCaptured();
       window.BoundaryTracer.reset();
