@@ -1,0 +1,228 @@
+(() => {
+  const config = window.GAME_CONFIG;
+  const canvas = document.getElementById("game-canvas");
+  const stage = canvas.parentElement;
+  const ctx = canvas.getContext("2d");
+
+  const sizeLabel = document.getElementById("canvas-size-label");
+  const fpsLabel = document.getElementById("fps-label");
+  const titleOverlay = document.getElementById("title-overlay");
+  const startBtn = document.getElementById("start-btn");
+
+  const state = {
+    started: false,
+    width: 0,
+    height: 0,
+    dpr: 1,
+    elapsed: 0,
+    lastTime: 0,
+    fpsSamples: 0,
+    fpsTimer: 0,
+    pointer: { x: 0, y: 0, active: false },
+  };
+
+  /**
+   * Configure canvas backing-store dimensions for crisp HiDPI rendering
+   * while keeping drawing coordinates in CSS pixels.
+   */
+  function resizeCanvas() {
+    const rect = stage.getBoundingClientRect();
+    const cssWidth = Math.max(1, Math.floor(rect.width));
+    const cssHeight = Math.max(1, Math.floor(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, config.maxDevicePixelRatio);
+
+    state.width = cssWidth;
+    state.height = cssHeight;
+    state.dpr = dpr;
+
+    canvas.width = Math.floor(cssWidth * dpr);
+    canvas.height = Math.floor(cssHeight * dpr);
+
+    // Reset transform so 1 unit = 1 CSS pixel
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+
+    sizeLabel.textContent = `${cssWidth} × ${cssHeight} @${dpr}x`;
+  }
+
+  function drawBackground(w, h) {
+    const { palette } = config;
+    const gradient = ctx.createRadialGradient(
+      w * 0.5,
+      h * 0.48,
+      Math.min(w, h) * 0.05,
+      w * 0.5,
+      h * 0.5,
+      Math.max(w, h) * 0.72
+    );
+    gradient.addColorStop(0, palette.waterShallow);
+    gradient.addColorStop(0.55, palette.waterMid);
+    gradient.addColorStop(1, palette.waterDeep);
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  function drawGrid(w, h) {
+    const step = config.gridSpacing;
+    const { gridLine, gridMajor } = config.palette;
+
+    ctx.save();
+    ctx.lineWidth = 1;
+
+    for (let x = 0, i = 0; x <= w; x += step, i += 1) {
+      ctx.strokeStyle = i % 4 === 0 ? gridMajor : gridLine;
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, h);
+      ctx.stroke();
+    }
+
+    for (let y = 0, i = 0; y <= h; y += step, i += 1) {
+      ctx.strokeStyle = i % 4 === 0 ? gridMajor : gridLine;
+      ctx.beginPath();
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(w, y + 0.5);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawFjordPreview(w, h, time) {
+    const { palette } = config;
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const rx = Math.min(w, h) * 0.34;
+    const ry = Math.min(w, h) * 0.24;
+
+    // Subtle animated contour rings representing fjord bathymetry
+    ctx.save();
+    ctx.strokeStyle = palette.contourLine;
+    ctx.lineWidth = 1.25;
+
+    for (let ring = 1; ring <= 4; ring += 1) {
+      const scale = 0.55 + ring * 0.22;
+      const pulse = Math.sin(time * 0.9 - ring * 0.6) * 4;
+      ctx.beginPath();
+      const segments = 72;
+      for (let i = 0; i <= segments; i += 1) {
+        const theta = (i / segments) * Math.PI * 2;
+        const wobble =
+          Math.sin(theta * 3 + ring * 0.5) * 14 +
+          Math.cos(theta * 5 - time * 0.35) * 6;
+        const px = cx + Math.cos(theta) * (rx * scale + wobble + pulse);
+        const py = cy + Math.sin(theta) * (ry * scale + wobble * 0.65);
+        if (i === 0) {
+          ctx.moveTo(px, py);
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+
+    // Center fjord basin silhouette
+    ctx.beginPath();
+    const segments = 72;
+    for (let i = 0; i <= segments; i += 1) {
+      const theta = (i / segments) * Math.PI * 2;
+      const wobble = Math.sin(theta * 3) * 16 + Math.cos(theta * 2) * 10;
+      const px = cx + Math.cos(theta) * (rx * 0.48 + wobble);
+      const py = cy + Math.sin(theta) * (ry * 0.48 + wobble * 0.7);
+      if (i === 0) {
+        ctx.moveTo(px, py);
+      } else {
+        ctx.lineTo(px, py);
+      }
+    }
+    ctx.closePath();
+    ctx.fillStyle = palette.landFill;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = palette.landStroke;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawPointerCrosshair(w, h) {
+    if (!state.started || !state.pointer.active) {
+      return;
+    }
+    const { x, y } = state.pointer;
+    ctx.save();
+    ctx.strokeStyle = config.palette.crosshair;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 6]);
+
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.fillStyle = config.palette.textMuted;
+    ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.fillText(`${Math.round(x)}, ${Math.round(y)}`, x + 10, y - 10);
+    ctx.restore();
+  }
+
+  function render() {
+    const { width, height, elapsed } = state;
+    ctx.clearRect(0, 0, width, height);
+    drawBackground(width, height);
+    drawGrid(width, height);
+    drawFjordPreview(width, height, elapsed);
+    drawPointerCrosshair(width, height);
+  }
+
+  function frame(timestamp) {
+    if (!state.lastTime) {
+      state.lastTime = timestamp;
+    }
+    const dt = Math.min((timestamp - state.lastTime) / 1000, 0.1);
+    state.lastTime = timestamp;
+    state.elapsed += dt;
+
+    // Update FPS readout ~twice per second
+    state.fpsSamples += 1;
+    state.fpsTimer += dt;
+    if (state.fpsTimer >= 0.5) {
+      const fps = Math.round(state.fpsSamples / state.fpsTimer);
+      fpsLabel.textContent = `${fps} FPS`;
+      state.fpsSamples = 0;
+      state.fpsTimer = 0;
+    }
+
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // Events
+  window.addEventListener("resize", resizeCanvas);
+
+  startBtn.addEventListener("click", () => {
+    state.started = true;
+    titleOverlay.classList.add("is-hidden");
+    canvas.focus();
+  });
+
+  canvas.addEventListener("pointermove", (event) => {
+    const rect = canvas.getBoundingClientRect();
+    state.pointer.x = event.clientX - rect.left;
+    state.pointer.y = event.clientY - rect.top;
+    state.pointer.active = true;
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    state.pointer.active = false;
+  });
+
+  // Boot
+  resizeCanvas();
+  requestAnimationFrame(frame);
+})();

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fjord Planimeter 2</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="hud-bar" aria-label="Game status">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1>Fjord Planimeter 2</h1>
+      </div>
+      <div class="hud-meta">
+        <span id="canvas-size-label" class="pill">0 × 0</span>
+        <span id="fps-label" class="pill">-- FPS</span>
+      </div>
+    </header>
+
+    <section class="canvas-stage" aria-label="Game canvas">
+      <canvas id="game-canvas" tabindex="0">
+        Your browser does not support HTML5 Canvas.
+      </canvas>
+
+      <div id="title-overlay" class="overlay">
+        <div class="overlay-card">
+          <p class="eyebrow">2D Canvas Project</p>
+          <h2>Fjord Planimeter 2</h2>
+          <p class="subtitle">
+            Chart the fjord, measure its basin, and render crisp topographic contours.
+          </p>
+          <button id="start-btn" class="primary-btn" type="button">Enter Chart</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
