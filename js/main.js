@@ -6,6 +6,7 @@
 
   const sizeLabel = document.getElementById("canvas-size-label");
   const cellLabel = document.getElementById("cell-label");
+  const traceLabel = document.getElementById("trace-label");
   const fpsLabel = document.getElementById("fps-label");
   const titleOverlay = document.getElementById("title-overlay");
   const startBtn = document.getElementById("start-btn");
@@ -178,11 +179,21 @@
     ctx.restore();
   }
 
+  function getWheelPosition() {
+    const p = window.PlayerRig.state;
+    const armLen = 22;
+    return {
+      x: p.x + Math.cos(p.angle) * armLen,
+      y: p.y + Math.sin(p.angle) * armLen,
+    };
+  }
+
   function render() {
     const { width, height, elapsed } = state;
     ctx.clearRect(0, 0, width, height);
     window.FjordEnvironment.render(ctx, width, height, elapsed, config.palette);
     window.TerritoryGrid.render(ctx, width, height, config.palette);
+    window.BoundaryTracer.render(ctx, elapsed);
     window.PlayerRig.render(ctx);
     drawPointerCrosshair(width, height);
   }
@@ -196,6 +207,10 @@
     state.elapsed += dt;
 
     window.PlayerRig.update(dt, state.width, state.height, state.started);
+    if (window.BoundaryTracer.state.tracing && window.BoundaryTracer.state.mode === "keyboard") {
+      const wheel = getWheelPosition();
+      window.BoundaryTracer.addPoint(wheel.x, wheel.y);
+    }
     window.TerritoryGrid.update(
       window.PlayerRig.state.x,
       window.PlayerRig.state.y,
@@ -206,6 +221,7 @@
     if (activeCell) {
       cellLabel.textContent = `Cell ${activeCell.label} (${window.TerritoryGrid.state.visited.size})`;
     }
+    traceLabel.textContent = window.BoundaryTracer.getStatusText();
 
     // Update FPS readout ~twice per second
     state.fpsSamples += 1;
@@ -230,11 +246,43 @@
     canvas.focus();
   });
 
+  window.addEventListener("keydown", (event) => {
+    if (!state.started) return;
+    if (event.code === "Space") {
+      event.preventDefault();
+      if (window.BoundaryTracer.state.tracing && window.BoundaryTracer.state.mode === "keyboard") {
+        window.BoundaryTracer.finishTrace(false);
+      } else {
+        const wheel = getWheelPosition();
+        window.BoundaryTracer.startTrace(wheel.x, wheel.y, "keyboard");
+      }
+    } else if (event.code === "KeyR") {
+      window.BoundaryTracer.reset();
+    }
+  });
+
+  canvas.addEventListener("pointerdown", (event) => {
+    if (!state.started) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    window.BoundaryTracer.startTrace(x, y, "mouse");
+  });
+
   canvas.addEventListener("pointermove", (event) => {
     const rect = canvas.getBoundingClientRect();
     state.pointer.x = event.clientX - rect.left;
     state.pointer.y = event.clientY - rect.top;
     state.pointer.active = true;
+    if (window.BoundaryTracer.state.tracing && window.BoundaryTracer.state.mode === "mouse") {
+      window.BoundaryTracer.addPoint(state.pointer.x, state.pointer.y);
+    }
+  });
+
+  window.addEventListener("pointerup", () => {
+    if (window.BoundaryTracer.state.tracing && window.BoundaryTracer.state.mode === "mouse") {
+      window.BoundaryTracer.finishTrace(false);
+    }
   });
 
   canvas.addEventListener("pointerleave", () => {
